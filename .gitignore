@@ -29,3 +29,21 @@ __pycache__/
 *.pyc
 .venv/
 .DS_Store
+
+# Reproduction workspaces and identifying intermediate formats
+restricted/
+Restricted/
+private/
+manifests_private/
+*.local.*
+*.npz
+*.npy
+*.tsv
+*.jsonl
+*.rds
+*.rdata
+*.docx
+*.svg
+/PHASEIII/
+/FIGTAB01/
+/FIGTAB01_REV1/

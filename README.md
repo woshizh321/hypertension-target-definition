@@ -1,58 +1,42 @@
-# Measurement-defined blood pressure elevation and clinically recognized hypertension as prediction targets
+# Membership and event capture in fixed-capacity risk prioritization: a multi-cohort study of hypertension-related outcomes
 
-## Overview
-Code accompanying a manuscript prepared for submission to BMC Public Health. The study compares two observable hypertension targets while holding baseline participants, information and prediction procedures constant. Neither target is treated as ground truth. The manuscript is not described as published and no DOI is assigned.
+This repository contains the analysis and display code accompanying the study. It compares how prediction target and variation in model fitting affect membership of a fixed-capacity list, the number of observed events captured and which events are captured. It also evaluates trade-offs with rank fusion, regularization, partial parameter sharing and bagging.
 
-## Study design
-- CHARLS: development and longitudinal discovery, 2013–2015.
-- ELSA: external longitudinal evaluation, waves 4–6.
-- HRS: external longitudinal evaluation, 2014–2018.
-- NHANES: cross-sectional benchmark, 2015–2016.
+- **M** is measurement-defined blood pressure elevation, using mean systolic blood pressure ≥140 mm Hg or mean diastolic blood pressure ≥90 mm Hg and source-specific valid-reading rules.
+- **R** is participant-reported professional recognition of hypertension, using the cohort-specific questionnaire and history rules. The documented HRS 2018 correction is included. The two outcomes measure different observations and neither is a clinical reference standard for the other. [Variable definitions](documentation/VARIABLE_DEFINITIONS.md)
+- **CHARLS** provided 2013–2015 development and community-grouped internal evaluation, with about two years of follow-up. **ELSA** waves 4–6 and **HRS** 2014–2018 provided about four years of external follow-up using frozen CHARLS BASE models. **NHANES** 2015–2016 supplied supplementary cross-sectional context. [Study design](documentation/STUDY_DESIGN.md)
 
-## Definitions
-M is measurement-defined current BP elevation: mean SBP >=140 mmHg or DBP >=90 mmHg under source-specific measurement rules. R is source-native reported physician/health-professional recognition. T is reported BP-lowering treatment, used as contextual/sensitivity information and not primary eligibility. Unknown and routed responses are not recoded as negative. See [variable definitions](documentation/VARIABLE_DEFINITIONS.md).
+## Data and environment
 
-## Repository scope
-This repository contains code, authored method documentation and source-interface configuration. It contains no source participant data, participant predictions, fitted model files or aggregate numerical source datasets. Acquire data independently and process them in a separate, access-controlled local workspace. No original private Git history is imported.
+Obtain data under the providers' conditions through [CHARLS](https://charls.pku.edu.cn), [ELSA and the UK Data Service](https://www.elsa-project.ac.uk/data-and-documentation), [HRS](https://hrsdata.isr.umich.edu) and [CDC/NCHS for NHANES](https://www.cdc.gov/nchs/nhanes). The repository includes code and local interface specifications. Source data, individual predictions, private provenance and manuscript aggregate datasets are held separately. Permission to redistribute aggregate datasets must be established with the relevant providers. [Access and source interfaces](DATA_ACCESS.md)
 
-## Data access
-Obtain CHARLS through [authorized CHARLS access](https://charls.pku.edu.cn); ELSA through [ELSA/UK Data Service](https://www.elsa-project.ac.uk/data-and-documentation); HRS through [authorized HRS access](https://hrsdata.isr.umich.edu); and NHANES through [CDC/NCHS](https://www.cdc.gov/nchs/nhanes). Follow the applicable source terms, citations and redistribution restrictions. See [DATA_ACCESS.md](DATA_ACCESS.md) for required local interfaces and HRS precautions.
+Use Python 3.14.4 and install the pinned package versions with `python -m pip install -r environment/requirements.txt`. Set `DATA_ROOT`, `SOURCE_CONFIG` and `PROJECT_ROOT` for the original pipeline. For the secondary and exploratory analyses, follow the instructions for the separate private workspace and its trusted authority files. Keep inputs and all generated outputs outside the Git checkout. [Software environment](environment/README.md) · [Source configuration example](documentation/source_paths.example.json) · [Private exploratory configuration](documentation/PHASEIII_REPRODUCIBILITY.md)
 
-## Analysis workflow
-The exact execution order and original-to-public filename mapping are in [ANALYSIS_WORKFLOW.md](documentation/ANALYSIS_WORKFLOW.md). Paths are configured with `DATA_ROOT`, `PROJECT_ROOT` and `SOURCE_CONFIG`. The original public baseline preserved scientific ASTs through path changes. This CORR01 successor additionally corrects the HRS 2018 recognition mapping; other scientific logic is unchanged. A primary-label reproduction adapter retains the primary source functions and excludes historical non-production branches. This publication task performed structural checks only; no scientific pipeline was executed.
+## Analysis order
 
-## Reproducing figures/tables
-After an authorized local reproduction, use the generated aggregate outputs:
-```sh
-python code/figures/build_figures.py --source "$PROJECT_ROOT/analysis/LABELBIAS_PROD01" --output output/figures
-python code/figures/calibration_display.py --source "$PROJECT_ROOT/analysis/LABELBIAS_PROD01/03_aim3/PROD01_AIM3_CALIBRATION.csv" --output output/calibration
-```
-An authorized CHARLS user can additionally supply `--private-charls-oof` to reconstruct the original Figure 4B density panel locally. Without that file the script explicitly displays controlled-access unavailability; it does not invent individual risks. Never distribute the prediction file. Tables use the locally generated Aim 1/2/3 aggregate CSVs; manuscript layout, author metadata, private audits and historical candidate-table assemblers are excluded.
+1. Construct cohort outcomes, apply the corrected HRS mapping, prepare baseline predictors and run the original paired M and R analyses. The six prespecified incremental-prediction contrasts and the separate original FULL prioritization comparison belong to this stage. [Phase I workflow](documentation/ANALYSIS_WORKFLOW.md)
+2. For the subsequently specified stability analysis, use the original CHARLS FULL cohort, paired predictions and folds, and the trusted private STAB01 authority. The historical analysis used 200 training-community perturbations. [STAB01 workflow](documentation/STAB01_REPRODUCIBILITY.md)
+3. Use existing authorized snapshots for the later exploratory comparisons of fusion, models, matched refits, external evaluation and event capture. The modules include null and unfavorable comparisons, the complete five-model comparison, observed events and replacements, and split-reference expected capture loss. [Execution order and Supplement S1–S10 map](documentation/PHASEIII_REPRODUCIBILITY.md)
+4. Assemble the manuscript displays with the revised FIGTAB01 pipeline. It reads verified local source ledgers and formats the exhibits without model fitting. [Display workflow and inputs](documentation/MANUSCRIPT_DISPLAYS.md)
 
-## Main scientific boundaries
-- M is not biological ground truth; R is not diagnostic error.
-- Recognition associations are observational and do not establish causal access effects.
-- The six primary CHARLS comparisons did not support the hypothesized greater education/contact incremental contribution for R than M. The corrected HRS education-mappable external comparison is SECONDARY_SUPPORTED_WITH_QUALIFICATIONS; it is not primary confirmation, causal evidence, or cross-cohort replication.
-- Similar overall ranking can coexist with partially different high-risk membership; this does not establish clinical utility or fairness.
-- CHARLS development and ELSA/HRS external prediction horizons differ; external transport is qualified.
-- A lower BP threshold was planned but not part of the frozen production analysis and was not executed in that analysis.
-- Calibration interval provenance does not establish coverage or explain a bootstrap distribution shift.
+## Main figure and table scripts
 
-## HRS CORR01 successor
-The original public baseline is [eb3ac6a](https://github.com/woshizh321/hypertension-target-definition/commit/eb3ac6aaf30797865bd3a31a851a0f4d40c91bcf). This successor follows a PI-authorized, independently audited post-lock data-integrity correction. HRS 2014 OC005 remains 1/3 positive and 4/5 negative. HRS 2018 QC005 uses 1/6 positive and 4/5 negative; code 3 and other unsupported or missing responses remain unknown. Code 6 retains historical professional recognition and requires neither current BP elevation nor current treatment, QC006=6, or QZ101=1. See [source definitions](documentation/VARIABLE_DEFINITIONS.md). The baseline commit remains the original release; this branch is the corrected implementation pending independent code audit and PI release authorization, without a new release tag.
+| Exhibit | Script | Input |
+| --- | --- | --- |
+| Figure 1 · Study design and analytical framework | [render_figures.py](code/manuscript_displays/render_figures.py), `--figures 1` | Revised cohort and design ledger |
+| Figure 2 · Rankings and membership | [render_figures.py](code/manuscript_displays/render_figures.py), `--figures 2` | Revised summary and authorized local rank coordinates for panel A |
+| Figure 3 · Membership and observed capture | [render_figures.py](code/manuscript_displays/render_figures.py), `--figures 3` | Saved turnover, observed capture and perturbation summaries |
+| Figure 4 · Mitigation trade-offs | [render_figures.py](code/manuscript_displays/render_figures.py), `--figures 4` | Saved fusion contrasts and model summaries |
+| Table 1 · Cohort characteristics and outcome distributions | [prepare_revision.py](code/manuscript_displays/prepare_revision.py) and [render_workbook.py](code/manuscript_displays/render_workbook.py) | Cohort flow, characteristics and observed states |
+| Table 2 · Prediction and prioritization results | [prepare_revision.py](code/manuscript_displays/prepare_revision.py) and [render_workbook.py](code/manuscript_displays/render_workbook.py) | Original predictive metrics and same-list capture and ranking ledgers |
 
-## Software environment
-Recorded Python/package versions are in [environment/](environment/). Run the dependency-free structural checks with `python tests/test_public_structure.py`. End-to-end numerical equivalence has not been demonstrated for the public portability adapters; validate acquired release identities, datatype preservation, native keys and local output hashes before interpretation.
+## Reproducibility limits
 
-## Citation
-Please cite the accompanying manuscript when available. Author metadata remain unconfirmed; CITATION.cff is temporarily omitted because its author requirements cannot be met without inventing names. Repository: https://github.com/woshizh321/hypertension-target-definition. No manuscript or software DOI has been created.
+- The historical STAB01 participant predictions and per-draw intersections were incompletely retained. The later 50 matched draws reused the historical sampling records and provide a direct basis for the later comparisons. Complete independent verification of the 200-draw results remains unavailable.
+- The 50-draw optimization experiment held selected outer-fold hyperparameters fixed across perturbations. The later event-capture and mitigation work was exploratory. Expected capture loss is conditional on the reference model.
+- External performance uses the observed four-year outcome windows. The results do not establish calibration of two-year absolute risk in ELSA or HRS. The original CHARLS calibration-slope percentile intervals are retained with unresolved coverage and shift.
+- Code and documentation permit inspection and authorized local execution with the required inputs. This publication update used syntax, synthetic checks and local display comparisons with saved data. Independent end-to-end reproduction from licensed raw inputs remains unestablished.
 
-## License
-The repository's original project code is released under the MIT License. Third-party libraries retain their own licenses. This license grants no rights to any source dataset, provider documentation, private contract or independently acquired output.
+## Citation and license
 
-## Data-use notice
-The absence of data from this repository is intentional. Aggregate datasets are also excluded because code publication does not establish their redistribution permissions. Do not upload restricted source data or individual outputs to this repository, issues, pull requests or AI services. See [DATA_ACCESS.md](DATA_ACCESS.md).
-
-## STAB01 secondary extension
-
-The [STAB01 code and reproducibility notes](documentation/STAB01_REPRODUCIBILITY.md) describe a separately specified secondary assessment conditional on the observed cohort, fixed community-grouped folds and training-community perturbations. The historical independent audit verified cohort/fold identity, original membership and recorded sampling draws; it did not independently recompute all refit predictions, replicate intersections or full empirical distributions. Synthetic tests and source availability do not establish complete numerical reproduction from licensed source data. The public package alone cannot verify the historical frozen input identity; authorized local execution requires a trusted private authority and access-controlled inputs.
+Cite the accompanying manuscript when available and identify the repository commit used for any reproduction. No code DOI or release tag is assigned. The [MIT license](LICENSE) applies to original repository code. Provider terms govern source data and derived participant records.

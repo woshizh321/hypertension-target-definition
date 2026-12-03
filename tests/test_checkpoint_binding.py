@@ -3,6 +3,7 @@ import ast
 import copy
 import importlib.util
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -108,6 +109,12 @@ class CheckpointBindingTests(unittest.TestCase):
         h=cb.hrs_fingerprint(z);q=z.copy();q.loc[0,'R1']=1
         self.assertNotEqual(h,cb.hrs_fingerprint(q));self.assertNotEqual(h,cb.hrs_fingerprint(z.iloc[::-1]))
         with self.assertRaises(cb.CheckpointBindingError):cb.hrs_fingerprint(z.iloc[:-1])
+    def test_private_authority_missing_rejected_before_inputs(self):
+        with patch.dict(os.environ, {'LABELBIAS_PHASE1_AUTHORITY': ''}):
+            with patch.object(cb, 'file_sha', side_effect=AssertionError('read input before authority')):
+                with self.assertRaisesRegex(cb.CheckpointBindingError, 'LABELBIAS_PHASE1_AUTHORITY'):
+                    cb.verify_scientific_inputs('.', '.')
+
     def test_current_identity_binds_real_synthetic_files_and_lock(self):
         fixture=Path(self.tmp.name);project=fixture/'project';repo=fixture/'repo'
         root=project/'analysis/LABELBIAS_PROD01';(root/'00_lock').mkdir(parents=True)
@@ -129,7 +136,11 @@ class CheckpointBindingTests(unittest.TestCase):
         for name in ('PROD01_CHARLS_OOF_PREDICTIONS.parquet','PROD01_PAIRED_FOLD_ASSIGNMENTS.csv',
                      'PROD01_CHARLS_FROZEN_MODELS.joblib'):(root/'03_aim3'/name).write_text('synthetic')
         fake_authority={s['dataset']:s['analytic_file_sha256'] for s in samples}
-        with patch.object(cb,'HRS_ID_TARGETS_SHA256',cb.hrs_fingerprint(hrs)), patch.object(cb,'INPUT_AUTHORITY',fake_authority):
+        authority_path = fixture/'synthetic-authority.local.json'
+        private_authority = dict(input_sha256=fake_authority,
+                                 hrs_ordered_id_targets_sha256=cb.hrs_fingerprint(hrs))
+        authority_path.write_text(json.dumps(private_authority))
+        with patch.dict(os.environ, {'LABELBIAS_PHASE1_AUTHORITY': str(authority_path)}):
             ident=cb.current_identity(project,repo)
             self.assertEqual(ident['hrs_common_n'],1623)
             (root/'03_aim3/PROD01_PAIRED_FOLD_ASSIGNMENTS.csv').write_text('changed')
@@ -138,6 +149,7 @@ class CheckpointBindingTests(unittest.TestCase):
             hrs.to_parquet(root/'08_analytic_inputs/BASELINE_LABEL_PREDICTORS_HRS.parquet',index=False)
             samples[2]['analytic_file_sha256']=cb.file_sha(root/'08_analytic_inputs/BASELINE_LABEL_PREDICTORS_HRS.parquet')
             fake_authority['HRS']=samples[2]['analytic_file_sha256']
+            authority_path.write_text(json.dumps(private_authority))
             lock.write_text(json.dumps({'samples':samples}))
             (root/'00_lock/PROD01_ANALYSIS_LOCK_SHA256.txt').write_text(cb.file_sha(lock)+'  '+lock.name+'\n')
             with self.assertRaises(cb.CheckpointBindingError):cb.current_identity(project,repo)

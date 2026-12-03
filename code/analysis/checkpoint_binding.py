@@ -10,6 +10,7 @@ import io
 import json
 import os
 import platform
+import re
 from pathlib import Path
 import tempfile
 from collections import Counter
@@ -20,12 +21,6 @@ import pandas as pd
 
 SCHEMA = 'labelbias-bootstrap-checkpoint-v1'
 SCIENCE = 'LABELBIAS-PROD01-HRS-CORR01'
-HRS_ID_TARGETS_SHA256 = '8662366e20268838136cc6babc8208c59cbe2a22a9496e01a659e8433662b299'
-INPUT_AUTHORITY = {
-    'CHARLS': '644f3d8bf5b33bffb6f0d8462728fb37f12a520af989be0d2e54c5aff7d6be2a',
-    'ELSA': 'b13d7412497576405ca8d9a56a84091ac0c6529c64477612d083e477ec3ce459',
-    'HRS': 'dafb60739fd89155e4543eab0882f84577935b6dda3f4123d2889744bfa66ab4',
-}
 AUTHORITY = {
     'code/label_derivation/hrs_recognition.py': 'da659e7f13417fd2e2bc1f24a97a28c4e99e86e7b7421c0ead1d4750b1d05be5',
     'code/label_derivation/02_construct_primary_labels.py': 'f954e30f31a379ecfbb4e6b1e2df9bd2782f50952be4fb9d943a1a484157348a',
@@ -62,7 +57,20 @@ def hrs_fingerprint(frame):
                              separators=(',',':'))+'\n').encode('utf-8'))
     return h.hexdigest()
 
+def _load_private_authority():
+    authority_path = os.environ.get('LABELBIAS_PHASE1_AUTHORITY')
+    _require(authority_path, 'Set LABELBIAS_PHASE1_AUTHORITY to the trusted private Phase I authority')
+    data = json.loads(Path(authority_path).expanduser().read_text(encoding='utf-8'))
+    inputs = data['input_sha256']
+    identity = data['hrs_ordered_id_targets_sha256']
+    _require(isinstance(inputs, dict) and set(inputs) == {'CHARLS', 'ELSA', 'HRS'},
+             'Phase I authority requires exactly three input fingerprints')
+    _require(all(isinstance(digest, str) and re.fullmatch('[0-9a-f]{64}', digest)
+                 for digest in (*inputs.values(), identity)), 'Invalid private Phase I fingerprint')
+    return inputs, identity
+
 def _verify_scientific_inputs(project_root, repository_root):
+    expected_inputs, expected_hrs_identity = _load_private_authority()
     root=Path(project_root)/'analysis/LABELBIAS_PROD01'
     repo=Path(repository_root)
     lock=root/'00_lock/PROD01_ANALYSIS_LOCK.json'
@@ -74,7 +82,7 @@ def _verify_scientific_inputs(project_root, repository_root):
     for dataset in ('CHARLS','ELSA','HRS'):
         p=root/'08_analytic_inputs'/f'BASELINE_LABEL_PREDICTORS_{dataset}.parquet'
         digest=file_sha(p)
-        _require(digest==INPUT_AUTHORITY[dataset], dataset+' input differs from frozen authority')
+        _require(digest==expected_inputs[dataset], dataset+' input differs from frozen authority')
         matches=[s for s in lockdata['samples'] if s['dataset']==dataset and s['aim']=='AIM3_COMMON']
         _require(len(matches)==1 and matches[0]['analytic_file_sha256']==digest,
                  dataset+' input does not match current lock')
@@ -82,7 +90,7 @@ def _verify_scientific_inputs(project_root, repository_root):
     hrs=pd.read_parquet(root/'08_analytic_inputs/BASELINE_LABEL_PREDICTORS_HRS.parquet',
                         columns=['id','aim3_common','M1','R1'])
     identity=hrs_fingerprint(hrs)
-    _require(identity==HRS_ID_TARGETS_SHA256, 'HRS cohort does not match CORR01 authority')
+    _require(identity==expected_hrs_identity, 'HRS cohort does not match CORR01 authority')
     for path,digest in AUTHORITY.items():
         _require(file_sha(repo/path)==digest, 'HRS mapping authority mismatch: '+path)
     return root,repo,lock_hash,inputs,identity
