@@ -32,7 +32,7 @@ The related joint-probability and M+/R− explorations appear separately in [OPT
 | Supplement | Primary entry |
 | --- | --- |
 | S1 – Six prespecified contrasts | [Original paired prediction](../code/analysis/03_aim3_prediction.py) |
-| S2 – Original performance, calibration and sensitivities | [Original paired prediction](../code/analysis/03_aim3_prediction.py) and [calibration display](../code/figures/calibration_display.py) |
+| S2 – Original performance, calibration and sensitivities | [Original paired prediction](../code/analysis/03_aim3_prediction.py) and [historical calibration display](../code/figures/calibration_display.py). The disclosure-screened manuscript Figure S1 uses the [reader-facing renderer](../code/manuscript_displays/render_figure_s1.py) |
 | S3/S4 – Cross-capture, joint states and capacity sensitivity | [Original ranking](../code/analysis/03_aim3_prediction.py), [OPT01](../code/exploratory/OPT01/opt01.py), [OPT02](../code/exploratory/OPT02/opt02.py) and [display evidence assembly](../code/manuscript_displays/build_evidence.py) |
 | S5 – Historical stability and matched 50-draw bridge | [STAB01](STAB01_REPRODUCIBILITY.md) and [OPT04 evaluation](../code/exploratory/OPT04/opt04_evaluate.py) |
 | S6/S6a – Observed capture, event turnover, expected loss | [OPT08](../code/exploratory/OPT08/opt08.py) and [REV1 table preparation](../code/manuscript_displays/prepare_revision.py) |

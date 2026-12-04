@@ -17,18 +17,19 @@ Use Python 3.14.4 and install the pinned package versions with `python -m pip in
 1. Construct cohort outcomes, apply the corrected HRS mapping, prepare baseline predictors and run the original paired M and R analyses. The six prespecified incremental-prediction contrasts and the separate original FULL prioritization comparison belong to this stage. [Phase I workflow](documentation/ANALYSIS_WORKFLOW.md)
 2. For the subsequently specified stability analysis, use the original CHARLS FULL cohort, paired predictions and folds, and the trusted private STAB01 authority. The historical analysis used 200 training-community perturbations. [STAB01 workflow](documentation/STAB01_REPRODUCIBILITY.md)
 3. Use existing authorized snapshots for the later exploratory comparisons of fusion, models, matched refits, external evaluation and event capture. The modules include null and unfavorable comparisons, the complete five-model comparison, observed events and replacements, and split-reference expected capture loss. [Execution order and Supplement S1–S10 map](documentation/PHASEIII_REPRODUCIBILITY.md)
-4. Assemble the manuscript displays with the revised FIGTAB01 pipeline. It reads verified local source ledgers and formats the exhibits without model fitting. [Display workflow and inputs](documentation/MANUSCRIPT_DISPLAYS.md)
+4. Render the manuscript displays from verified local aggregate ledgers. The plotting steps use saved estimates and uncertainty intervals without model fitting. [Display workflow and inputs](documentation/MANUSCRIPT_DISPLAYS.md)
 
 ## Main figure and table scripts
 
 | Exhibit | Script | Input |
 | --- | --- | --- |
 | Figure 1 · Study design and analytical framework | [render_figures.py](code/manuscript_displays/render_figures.py), `--figures 1` | Revised cohort and design ledger |
-| Figure 2 · Rankings and membership | [render_figures.py](code/manuscript_displays/render_figures.py), `--figures 2` | Revised summary and authorized local rank coordinates for panel A |
+| Figure 2 · Rankings and membership | [render_figures.py](code/manuscript_displays/render_figures.py), `--figures 2` | Revised summary and frozen aggregate CHARLS FULL rank-difference quantiles and intervals |
 | Figure 3 · Membership and observed capture | [render_figures.py](code/manuscript_displays/render_figures.py), `--figures 3` | Saved turnover, observed capture and perturbation summaries |
 | Figure 4 · Mitigation trade-offs | [render_figures.py](code/manuscript_displays/render_figures.py), `--figures 4` | Saved fusion contrasts and model summaries |
-| Table 1 · Cohort characteristics and outcome distributions | [prepare_revision.py](code/manuscript_displays/prepare_revision.py) and [render_workbook.py](code/manuscript_displays/render_workbook.py) | Cohort flow, characteristics and observed states |
+| Table 1 · Cohort characteristics and outcome distributions | [prepare_revision.py](code/manuscript_displays/prepare_revision.py) and [render_workbook.py](code/manuscript_displays/render_workbook.py) | Cohort flow, baseline characteristics and observed states, with the paired ELSA GP suppressions |
 | Table 2 · Prediction and prioritization results | [prepare_revision.py](code/manuscript_displays/prepare_revision.py) and [render_workbook.py](code/manuscript_displays/render_workbook.py) | Original predictive metrics and same-list capture and ranking ledgers |
+| Figure S1 · Calibration | [render_figure_s1.py](code/manuscript_displays/render_figure_s1.py) | Locally screened calibration bins in the reader-facing aggregate workbook |
 
 ## Reproducibility limits
 

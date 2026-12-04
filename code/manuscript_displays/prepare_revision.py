@@ -32,6 +32,7 @@ HEALTHCARE = {
     "HRS CORR01": ("Doctor contact, since last interview", "No contact, since last interview",
                    "Contact unobserved, since last interview"),
 }
+ELSA_WITHHELD_GP = {"Prefers not to visit GP", "GP access unobserved"}
 
 
 def read(path):
@@ -78,7 +79,7 @@ def replace_once(text, old, new):
     return text.replace(old, new)
 
 
-def figure_sources(original, output, include_private_ranks):
+def figure_sources(original, output):
     source = original / "Source_Data"
     destination = output / "Source_Data"
     for name in ("FIG01", "FIG02", "FIG04"):
@@ -99,17 +100,14 @@ def figure_sources(original, output, include_private_ranks):
                     row["definition_text"] = "Mean SBP ≥140 or DBP ≥90 mm Hg at follow-up"
                 if row["metric"] == "target_R":
                     row["label_text"] = "Participant-reported prior recognition of\nhypertension by a healthcare professional"
+        if name == "FIG02":
+            records = [r for r in records if r["metric"] != "selection_boundary"]
         if name == "FIG04":
             original_figure4 = records
             displayed = {key for _, key, _ in CAPTURE_METRICS}
             records = [r for r in records if r["panel"] != "C" or r["metric"] in displayed]
         write_csv(destination / filename, records, fields)
     shutil.copy2(source / "FIG03_SOURCE_DATA.csv", destination)
-    if include_private_ranks:
-        local = destination / "Restricted"
-        local.mkdir(mode=0o700)
-        shutil.copy2(source / "Restricted/FIG02_PANEL_A_RANKS_LOCAL.csv", local)
-        (local / "FIG02_PANEL_A_RANKS_LOCAL.csv").chmod(0o600)
     return original_figure4, fields
 
 
@@ -121,7 +119,11 @@ def prepare_table1(original, destination):
         r["display_cohort"] = cohort_name(r["cohort"])
         r["display_metric"] = CLINICAL_STATES.get(r["metric"], r["metric"])
         r["display_status"] = "available"
-        if r["metric"] == "Foreign/other qualification" and r["cohort"] != "ELSA":
+        if r["cohort"] == "ELSA" and r["metric"] in ELSA_WITHHELD_GP:
+            for key in ("numerator", "denominator", "estimate", "percentage", "calculation"):
+                r[key] = ""
+            r.update(display_status="withheld", status_source="JBI candidate disclosure screening")
+        elif r["metric"] == "Foreign/other qualification" and r["cohort"] != "ELSA":
             if number(r["estimate"]) != 0:
                 raise ValueError("Nonzero count conflicts with the inapplicable education display category.")
             for key in ("numerator", "denominator", "estimate", "percentage"):
@@ -150,6 +152,8 @@ def table1_display(records):
         r = one(records, cohort=cohort, metric=metric)
         if r["display_status"] == "not_applicable":
             return "—"
+        if r["display_status"] == "withheld":
+            return "Withheld"
         if metric == "horizon":
             return f'{r["wave_window"]} (~{number(r["estimate"])} years)'
         if sd:
@@ -239,7 +243,8 @@ def main_tables(original, output, workbook):
            "M list, M", "M list, R", "R list, M", "R list, R", "Top-20% shared"]
     titles = ["Table 1. Cohort characteristics and observed outcome distributions",
               "Table 2A. Target-specific predictive performance", "Table 2B. Fixed-capacity prioritization"]
-    note1 = "Complete paired prediction cohorts. Categorical cells give n (%). A dash denotes an inapplicable category."
+    note1 = ("Complete paired prediction cohorts. Categorical cells give n (%). A dash denotes an inapplicable "
+             "category. Both marked ELSA GP cells are withheld for disclosure control.")
     note2b = "Capture cells give count (Recall@K). The first label names the risk list and the second names the observed outcome."
     blocks = [f"# {titles[0]}", note1]
     for group, data in demographics.items():
@@ -379,13 +384,11 @@ def main():
     parser.add_argument("--original", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path, help="New output path")
     parser.add_argument("--workbook-input", required=True, type=Path)
-    parser.add_argument("--include-private-ranks", action="store_true",
-                        help="Copy the authorized local rank display input for Figure 2")
     args = parser.parse_args()
     args.output.mkdir()
     for name in ["Main_Figures", "Main_Tables", "Source_Data", "Supplementary"]:
         (args.output / name).mkdir()
-    fig4, fields = figure_sources(args.original, args.output, args.include_private_ranks)
+    fig4, fields = figure_sources(args.original, args.output)
     main_tables(args.original, args.output, args.workbook_input)
     supplementary(args.original, args.output, fig4, fields)
     numerical_results(args.original, args.output, fig4)

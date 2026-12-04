@@ -120,7 +120,6 @@ class Build:
         out.mkdir()
         for name in ["Main_Figures", "Main_Tables", "Supplementary", "Source_Data"]:
             (out / name).mkdir()
-        (out / "Source_Data/Restricted").mkdir(mode=0o700)
         self.input_hashes = {}
         self.expected = {}
         self.rows = []
@@ -548,23 +547,11 @@ def rankings_and_fusion(build, cohorts):
                     original_composition[group] = s
             top_results.append([k, inter, overlap, jaccard, capture, intervals])
             if is_full and pct == 10:
-                points = pd.DataFrame(dict(M_percentile=100 * ranks[:, 0] / len(y),
-                                           R_percentile=100 * ranks[:, 1] / len(y),
-                                           M_selected=masks[0], R_selected=masks[1],
-                                           membership=np.select([shared, m_only, r_only], ["Shared", "M only", "R only"], "Neither")))
-                # Positions suffice to reproduce the glyphs. Never export respondent identifiers, raw scores or outcomes.
-                restricted = build.out / "Source_Data/Restricted/FIG02_PANEL_A_RANKS_LOCAL.csv"
-                points.sort_values(["M_percentile", "R_percentile", "membership"]).to_csv(restricted, index=False)
-                restricted.chmod(0o600)
-                for j, target in enumerate(TARGETS):
-                    threshold = float((100 * ranks[:, j] / len(y))[masks[j]].min())
-                    build.record("FIG02", "A", "selection_boundary", threshold, "rank percentile",
-                                 source, target=target, numerator=k, denominator=len(y),
-                                 calculation="Smallest midrank percentile among the frozen selected rows", **scoped)
+                for j in range(len(TARGETS)):
                     cut = p[a[-1] if j == 0 else b[-1], j]
                     boundary_ties = int((p[:, j] == cut).sum())
                     require(boundary_ties == 1, "The selection boundary includes tied probabilities and requires an annotated cutoff")
-                build.check("Full rank scatter marks, frozen membership and untied score cutoffs", len(points), source)
+                build.check("Frozen membership and untied score cutoffs", len(y), source)
             if pct == 10:
                 verify_fusion(build, cohort, block, y, ranks, predictor_ids, a, b, k,
                               source, common, fusion_ci, fusion_draws, attr)

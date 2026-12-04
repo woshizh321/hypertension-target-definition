@@ -23,11 +23,11 @@ FILL = "#F0F5F8"
 M = "#006DA0"
 R = "#A83E17"
 BOTH = "#675587"
-NEITHER = "#738595"
 TARGET_COLORS = {"M": M, "R": R}
 TARGET_MARKERS = {"M": "o", "R": "s"}
 MODELS = ("B0", "B1", "M1", "M3")
 MODEL_MARKERS = {"B0": "o", "B1": "D", "M1": "s", "M3": "^"}
+RANK_DIAGNOSTICS = "Supplementary/S02_ORIGINAL_RANK_DIAGNOSTICS.csv"
 COHORTS = ("CHARLS", "ELSA", "HRS CORR01")
 SCOPES = (("CHARLS", "FULL"), ("CHARLS", "BASE"), ("ELSA", "BASE"), ("HRS CORR01", "BASE"))
 STYLE = {
@@ -174,31 +174,32 @@ def fig2(root):
     data = source(root, 2)
     fig = figure(161)
     panel(fig, "A", "Paired risk rankings", .045, .952)
-    ax = fig.add_axes([.109, .422, .383, .423])
-    positions = pd.read_csv(root / "Source_Data/Restricted/FIG02_PANEL_A_RANKS_LOCAL.csv", float_precision="round_trip")
-    ordering = [
-        ("Neither", NEITHER, ".", 6, .48), ("M only", M, "o", 8, .78),
-        ("R only", R, "s", 8, .78), ("Shared", BOTH, "D", 8, .82),
-    ]
-    handles = {}
-    for name, color, marker, size, alpha in ordering:
-        q = positions.loc[positions.membership.eq(name)]
-        handles[name] = ax.scatter(q.M_percentile, q.R_percentile, c=color, s=size, alpha=alpha, marker=marker,
-                                   linewidths=0, label=name, rasterized=False)
-        handles[name].set_gid(f"rank-{name.lower().replace(' ', '-')}")
-    for target, draw in [("M", ax.axvline), ("R", ax.axhline)]:
-        cut = row(data, panel="A", metric="selection_boundary", target=target).estimate
-        draw(cut, color=TARGET_COLORS[target], linestyle=(0, (3, 2)), alpha=.83, lw=.72, zorder=3)
-    ax.set(xlim=(-1, 101), ylim=(-1, 101), xticks=[0, 25, 50, 75, 100], yticks=[0, 25, 50, 75, 100],
-           xlabel="M-risk percentile rank", ylabel="R-risk percentile rank")
-    ax.set_aspect("equal", adjustable="box")
     q = row(data, panel="A", metric="spearman_rho")
-    fig.text(.109, .898, f"Spearman ρ = {q.estimate:.3f}  [95% CI {q.lower:.3f}–{q.upper:.3f}]",
+    fig.text(.108, .898, f"Spearman ρ = {q.estimate:.3f}  [95% CI {q.lower:.3f}–{q.upper:.3f}]",
              size=7.6)
-    fig.legend([handles[n] for n in ["Shared", "M only", "R only", "Neither"]],
-               ["Shared", "M only", "R only", "Neither"], loc="center left", bbox_to_anchor=(.101, .867),
-               ncols=4, fontsize=7.15, frameon=False, columnspacing=.95, markerscale=1.42, handletextpad=.20)
-    fig.text(.102, .336, "Dashed lines mark the lowest selected rank in each list.", size=7.15, color=MUTED)
+    ranks = pd.read_csv(root / RANK_DIAGNOSTICS, float_precision="round_trip")
+    ranks = ranks.loc[ranks.dataset.eq("CHARLS") & ranks.domain.eq("INTERNAL_COMMON_PAIR") & ranks.block.eq("FULL")]
+    ax = fig.add_axes([.114, .449, .376, .356])
+    ys = [4, 3, 2, 1, 0]
+    for y, quantile in zip(ys, [.05, .25, .5, .75, .95], strict=True):
+        z = row(ranks, metric="rank_percentile_movement_q" + str(quantile))
+        if z.N != 5303 or z.valid_bootstrap_N != 200:
+            raise ValueError("Figure 2A requires the frozen CHARLS FULL rank summary")
+        estimate, low, high = (100 * value for value in (z.value, z.CI95_low, z.CI95_high))
+        if not np.isfinite((estimate, low, high)).all() or not low <= estimate <= high:
+            raise ValueError("Figure 2A requires a valid frozen interval for every quantile")
+        ax.errorbar(estimate, y, xerr=[[estimate - low], [high - estimate]], fmt="D",
+                    color=BOTH, capsize=2.4, lw=1.1, ms=4.3)
+    ax.axvline(0, color=MUTED, lw=.75, ls=(0, (3, 2)))
+    ax.set(xlim=(-40, 40), ylim=(-.55, 4.55), xticks=[-40, -20, 0, 20, 40], yticks=ys,
+           yticklabels=["5th", "25th", "50th", "75th", "95th"],
+           xlabel="R minus M percentile rank (points)")
+    ax.grid(axis="x", color=GRID, lw=.55)
+    ax.tick_params(axis="y", length=0, pad=4)
+    ax.spines["left"].set_visible(False)
+    fig.text(.108, .844, "Quantiles of the within-person rank difference", size=7.45, weight="bold")
+    fig.text(.108, .361, "Points and 95% bootstrap CIs use the original\nCHARLS FULL grouped cross-fitted scores.",
+             size=7.0, color=MUTED, va="top")
     panel(fig, "B", "Fixed-capacity membership", .535, .952)
     ax = fig.add_axes([.674, .744, .275, .125])
     settings = dict(cohort="CHARLS", predictor_set="FULL", panel="B")
@@ -445,8 +446,8 @@ def main():
     parser.add_argument("--figures", nargs="+", type=int, choices=(1, 2, 3, 4),
                         default=(1, 2, 3, 4), help="Figure numbers to render")
     args = parser.parse_args()
-    if 2 in args.figures and not (args.output / "Source_Data/Restricted/FIG02_PANEL_A_RANKS_LOCAL.csv").is_file():
-        parser.error("Figure 2 requires the authorized local rank display input. Use --figures 1 3 4 for aggregate-only rendering.")
+    if 2 in args.figures and not (args.output / RANK_DIAGNOSTICS).is_file():
+        parser.error(f"Figure 2 requires the frozen aggregate rank diagnostics at {RANK_DIAGNOSTICS}.")
     (args.output / "Main_Figures").mkdir(exist_ok=True)
     with plt.rc_context(STYLE):
         for number, (name, draw) in enumerate(zip([
